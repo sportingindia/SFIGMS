@@ -41,4 +41,64 @@ class PasswordConfirmationTest extends TestCase
 
         $response->assertSessionHasErrors();
     }
+
+    public function test_confirmed_password_records_the_confirmation_time_and_redirects_to_dashboard(): void
+    {
+        $this->freezeTime();
+        $user = User::factory()->create();
+
+        $response = $this->actingAs($user)->post('/confirm-password', [
+            'password' => 'password',
+        ]);
+
+        $response->assertRedirect(route('dashboard', absolute: false));
+        $response->assertSessionHas('auth.password_confirmed_at', now()->getTimestamp());
+    }
+
+    public function test_confirmed_password_redirects_to_the_intended_url(): void
+    {
+        $user = User::factory()->create();
+
+        $response = $this->actingAs($user)
+            ->withSession(['url.intended' => route('profile.edit')])
+            ->post('/confirm-password', ['password' => 'password']);
+
+        $response->assertRedirect(route('profile.edit'));
+    }
+
+    public function test_wrong_password_shows_message_and_does_not_record_confirmation(): void
+    {
+        $user = User::factory()->create();
+
+        $response = $this->actingAs($user)->from('/confirm-password')->post('/confirm-password', [
+            'password' => 'wrong-password',
+        ]);
+
+        $response->assertRedirect('/confirm-password');
+        $response->assertInvalid(['password' => 'The provided password is incorrect.']);
+        $response->assertSessionMissing('auth.password_confirmed_at');
+    }
+
+    public function test_missing_password_is_rejected_and_does_not_record_confirmation(): void
+    {
+        $user = User::factory()->create();
+
+        $response = $this->actingAs($user)->post('/confirm-password', []);
+
+        $response->assertInvalid(['password' => 'The provided password is incorrect.']);
+        $response->assertSessionMissing('auth.password_confirmed_at');
+    }
+
+    public function test_another_users_password_does_not_confirm(): void
+    {
+        $user = User::factory()->create();
+        User::factory()->create(['password' => 'other-users-pass']);
+
+        $response = $this->actingAs($user)->post('/confirm-password', [
+            'password' => 'other-users-pass',
+        ]);
+
+        $response->assertInvalid(['password' => 'The provided password is incorrect.']);
+        $response->assertSessionMissing('auth.password_confirmed_at');
+    }
 }

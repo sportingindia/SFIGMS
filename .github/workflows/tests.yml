@@ -39,6 +39,11 @@ jobs:
       - name: Install Composer dependencies
         run: composer install --prefer-dist --no-interaction --no-progress
 
+      - name: Install npm dependencies and build front-end assets
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build
+
       - name: Copy environment file
         run: cp .env.example .env
 
